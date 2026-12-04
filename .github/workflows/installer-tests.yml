@@ -6,14 +6,18 @@ on:
   workflow_dispatch:
 
 jobs:
-  test:
+  test-windows-powershell:
     runs-on: windows-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        shell: [powershell, pwsh]
     steps:
       - uses: actions/checkout@v4
-      - name: Run installer tests
-        shell: ${{ matrix.shell }}
+      - name: Run installer tests with Windows PowerShell 5.1
+        shell: powershell
+        run: .\scripts\test-install-webapp-deploy-skill.ps1
+
+  test-powershell-7:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run installer tests with PowerShell 7
+        shell: pwsh
         run: .\scripts\test-install-webapp-deploy-skill.ps1
