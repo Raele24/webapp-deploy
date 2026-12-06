@@ -13,6 +13,8 @@ Read repository-level agent instructions, then inspect relevant manifests, lockf
 
 Check the repository visibility (public or private) when it is available. Inspect existing CI environments and secret names without reading any secret values; if their names are not visible, ask the user for the real names before proposing reuse or adding new ones. Check whether the app relies on relative API/proxy paths such as `/api/*`, a PWA Service Worker, or authorized-domain allowlists for authentication, App Check/CAPTCHA, or CORS.
 
+Map the complete externally reachable surface: authentication and OAuth flows (popup, redirect, or deep link), API/proxy endpoints, storage/database access rules, anti-abuse protections such as App Check/CAPTCHA and CORS, and any user allowlists or roles. Identify which resources are public, authenticated, or restricted, based on repository evidence; do not infer that a client-side check enforces access.
+
 Do not read secret values from `.env` files, credential stores, signing files, or CI settings. It is acceptable to identify expected variable names from code or workflow files. Do not contact hosting APIs or change remote settings unless the user explicitly requests it.
 
 Summarize what the repository already establishes and what remains unknown. Do not ask the user to repeat facts available in the repository.
@@ -33,6 +35,8 @@ For CI releases, ask whether publishing should run on every push to the main bra
 
 If installers or binaries must be publicly downloadable and the repository is private, explain that its Release assets are not public. Ask where to host the artifacts and any update feed, for example in public object storage, a separate public release repository, or an app store. Ask for the actual names of existing CI secrets to reuse instead of inventing new names.
 
+Before configuring any exposed artifact, update feed, or endpoint, ask which access model applies: openly public, available only to authenticated users, or restricted by an allowlist/roles. Never make a bucket, artifact, feed, or endpoint public when the app uses an allowlist or other access control; clarify any conflict before proceeding. For native targets or WebViews, ask how login should work: in-app redirect, system browser with a deep link, or another supported provider/flow. Explain that desktop/mobile WebViews often block OAuth popups such as `signInWithPopup` or `window.open`, and some identity providers disallow embedded WebViews.
+
 Use the user's selection as a strict scope boundary. For example, an Android-only request must not add or change web, iOS, or desktop release workflows.
 
 If a selected target is not supported by the current project, explain the missing platform foundation and ask before adding a framework or native wrapper. An iOS build requires a macOS/Xcode environment and may require Apple signing and provisioning. Do not imply that a web build alone produces a native mobile app.
@@ -47,6 +51,8 @@ For static single-page applications, configure the actual production output dire
 
 When adding a native wrapper around a web app (for example, a desktop or mobile wrapper), route relative API/proxy calls to the production origin and allow the wrapper's origin in backend CORS rules (for example, `tauri://localhost`, `http://tauri.localhost`, `https://tauri.localhost`, or `capacitor://localhost`, as applicable). Also add the wrapper origin to any relevant authorized-domain settings for authentication, CAPTCHA/App Check, or other security providers. Disable the PWA Service Worker inside the native wrapper and avoid conflicting browser-install prompts on operating systems covered by a native installer. If installers are distributed outside app stores, provide for a lightweight version-check endpoint or manifest such as `latest.json`, served with `no-cache`, so the app can notify users about updates.
 
+Implement artifact downloads and protected API calls according to the user's chosen access model. For authenticated or restricted access, use authenticated client SDKs or authorized API requests with the required security tokens rather than exposing direct public URLs; enforce authorization at the service or storage boundary, not only in the client. Make login failures visible in the UI instead of swallowing errors, and provide a redirect/deep-link or other fallback compatible with the selected WebView/runtime.
+
 For Android builds on Linux CI runners such as `ubuntu-latest`, prefer the runner's existing `sdkmanager`; explicitly accept licenses and install only the required Android platform, build-tools, and NDK versions. Avoid setup actions that try to install the deprecated `tools` package.
 
 ## 4. Protect releases and credentials
@@ -57,6 +63,6 @@ Do not deploy to production, publish a package, create a release, push commits, 
 
 ## 5. Verify the selected outcome
 
-Run the narrowest relevant tests and production build for the selected target. Confirm the expected artifact directory or deploy bundle exists and is non-empty. Run a live smoke test of the frontend and backend/proxy in a browser or local runtime to verify OS/target detection and catch silent runtime failures such as missing database queries/indexes or CORS errors before declaring the setup deploy-ready. For CI changes, inspect the workflow triggers and commands; do not claim a remote deployment succeeded unless it was actually run and verified.
+Run the narrowest relevant tests and production build for the selected target. Confirm the expected artifact directory or deploy bundle exists and is non-empty. Run a live smoke test of the frontend and backend/proxy in a browser or local runtime to verify OS/target detection and catch silent runtime failures such as missing database queries/indexes or CORS errors before declaring the setup deploy-ready. Test a real login flow in the selected runtime (browser and/or native wrapper), and verify that restricted resources cannot be accessed without authentication and authorization. For CI changes, inspect the workflow triggers and commands; do not claim a remote deployment succeeded unless it was actually run and verified.
 
 Report the selected targets, changed files, commands and results, required manual setup, and any unverified or blocked steps. State clearly when production was not deployed.
