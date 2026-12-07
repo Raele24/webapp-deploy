@@ -41,6 +41,8 @@ Use the user's selection as a strict scope boundary. For example, an Android-onl
 
 If a selected target is not supported by the current project, explain the missing platform foundation and ask before adding a framework or native wrapper. An iOS build requires a macOS/Xcode environment and may require Apple signing and provisioning. Do not imply that a web build alone produces a native mobile app.
 
+For Android APK/AAB releases, ask which ABI targets are needed: `aarch64` alone (suitable for modern devices and potentially about 4x faster to build than all ABIs) or all required ABIs. Confirm the release-signing setup and the CI secret names for a persistent keystore, key alias, keystore password, and key password; never use an ephemeral keystore for releases because users need the same signing identity for in-place updates.
+
 ## 3. Propose a small, repository-specific change
 
 Before editing, state the selected targets, the files or workflows expected to change, and the verification commands. Reuse the repository's package manager, lockfile, build scripts, CI provider, hosting configuration, and naming conventions. Preserve existing behavior and unrelated workflows.
@@ -51,6 +53,12 @@ For static single-page applications, configure the actual production output dire
 
 When adding a native wrapper around a web app (for example, a desktop or mobile wrapper), route relative API/proxy calls to the production origin and allow the wrapper's origin in backend CORS rules (for example, `tauri://localhost`, `http://tauri.localhost`, `https://tauri.localhost`, or `capacitor://localhost`, as applicable). Also add the wrapper origin to any relevant authorized-domain settings for authentication, CAPTCHA/App Check, or other security providers. Disable the PWA Service Worker inside the native wrapper and avoid conflicting browser-install prompts on operating systems covered by a native installer. If installers are distributed outside app stores, provide for a lightweight version-check endpoint or manifest such as `latest.json`, served with `no-cache`, so the app can notify users about updates.
 
+For wrapper login, explain that even an in-app OAuth redirect can fail because of storage partitioning or provider policies. When the provider requires external OAuth, use the system browser and a deep link back to the app; on desktop, handle the link in the existing single app instance. Strictly validate the deep link scheme and host, return tokens only in the URL fragment (`#`), verify the OAuth `state` value to prevent CSRF, and show a confirmation screen in the browser tab before returning to the app.
+
+Check URL builders for relative asset and media references as well as API/XHR requests: paths used by elements such as `<img src="/...">` must resolve to the production origin in the native runtime.
+
+For Android packaging, verify launcher artwork stays within the Adaptive Icon safe zone (about the central 62%). Test system bars and insets, including edge-to-edge layout, display cutouts, and the IME/keyboard; ensure they do not cover the app header or dock when the WebView reports `safe-area-inset` as `0px`.
+
 Implement artifact downloads and protected API calls according to the user's chosen access model. For authenticated or restricted access, use authenticated client SDKs or authorized API requests with the required security tokens rather than exposing direct public URLs; enforce authorization at the service or storage boundary, not only in the client. Make login failures visible in the UI instead of swallowing errors, and provide a redirect/deep-link or other fallback compatible with the selected WebView/runtime.
 
 For Android builds on Linux CI runners such as `ubuntu-latest`, prefer the runner's existing `sdkmanager`; explicitly accept licenses and install only the required Android platform, build-tools, and NDK versions. Avoid setup actions that try to install the deprecated `tools` package.
@@ -58,6 +66,8 @@ For Android builds on Linux CI runners such as `ubuntu-latest`, prefer the runne
 ## 4. Protect releases and credentials
 
 Never put credentials, signing keys, or secret values in source files, generated logs, or chat output. Configure secret names and tell the user where values need to be added; do not create or rotate secrets.
+
+For Android APK/AAB releases, configure the CI secret store with the persistent release keystore, alias, and passwords. Sign release artifacts and verify them in CI with `zipalign` and `apksigner`; fail the release if the APK is unsigned or signature/alignment verification fails. Android rejects unsigned APKs, and replacing the signing key prevents in-place updates.
 
 Do not deploy to production, publish a package, create a release, push commits, or trigger a production workflow unless the user explicitly requested that action. Prefer a local build or preview validation first. Production automation should use explicit, understandable branch or tag triggers and the hosting platform's secret store.
 
